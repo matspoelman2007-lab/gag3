@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grow a Garden — Live Stock Stream</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* ---- token system ---- */
+    --bg:#0a140d;
+    --bg-vignette: radial-gradient(1200px 700px at 50% -10%, #16301f 0%, #0a140d 60%);
+    --panel1-bg: linear-gradient(180deg,#122417 0%, #0d1c12 100%);
+    --panel2-bg: linear-gradient(180deg,#0f2030 0%, #0b1a26 100%);
+    --panel1-edge:#2c5a3c;
+    --panel2-edge:#2a5578;
+    --card-bg: rgba(255,255,255,0.03);
+    --card-border: rgba(255,255,255,0.08);
+    --ink:#eaf3ea;
+    --muted:#8fa896;
+    --muted2:#7d97ab;
+    --gold:#f5b942;
+    --leaf:#59d172;
+    --sky:#4fb6e8;
+
+    --r-common:#9aa5a0;
+    --r-uncommon:#5fd66b;
+    --r-rare:#4fa3e8;
+    --r-epic:#a06bf0;
+    --r-legendary:#f5b942;
+    --r-mythic:#f0517a;
+    --r-prismatic:#33e6cc;
+    --r-divine:#ffffff;
+
+    --font-display:'Baloo 2', system-ui, sans-serif;
+    --font-body:'Manrope', system-ui, sans-serif;
+    --font-mono:'Space Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background: var(--bg-vignette);
+    color:var(--ink);
+    font-family:var(--font-body);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--leaf); color:#062;}
+
+  /* ================= TOP SIGN / TICKER ================= */
+  .signboard{
+    display:flex;
+    align-items:center;
+    gap:18px;
+    padding:14px 26px;
+    background: linear-gradient(180deg,#1a1006,#120b04);
+    border-bottom:4px solid #3d2a14;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    position:relative;
+    z-index:5;
+  }
+  .signboard .plank-nail{
+    width:10px;height:10px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, #cfa15a, #6b4a22);
+    box-shadow: inset 0 0 2px #000;
+  }
+  .brand{
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:22px;
+    letter-spacing:0.5px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    white-space:nowrap;
+  }
+  .brand .leaf-badge{
+    font-size:20px;
+    filter: drop-shadow(0 0 6px rgba(89,209,114,0.6));
+  }
+  .brand small{
+    display:block;
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:11px;
+    letter-spacing:1.5px;
+    color:var(--gold);
+    text-transform:uppercase;
+  }
+  .ticker-wrap{
+    flex:1;
+    overflow:hidden;
+    position:relative;
+    height:26px;
+    mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent);
+  }
+  .ticker-track{
+    position:absolute;
+    white-space:nowrap;
+    font-family:var(--font-mono);
+    font-size:13px;
+    color:var(--muted);
+    animation: ticker 32s linear infinite;
+  }
+  .ticker-track span{ margin-right:60px; }
+  .ticker-track b{ color:var(--gold); }
+  @keyframes ticker{
+    0%{ transform:translateX(100%); }
+    100%{ transform:translateX(-100%); }
+  }
+  .clock{
+    font-family:var(--font-mono);
+    font-size:16px;
+    color:var(--ink);
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.1);
+    padding:6px 12px;
+    border-radius:8px;
+    white-space:nowrap;
+  }
+  .sound-toggle{
+    font-family:var(--font-mono);
+    font-size:14px;
+    color:var(--ink);
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.1);
+    padding:6px 12px;
+    border-radius:8px;
+    white-space:nowrap;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    transition:background .2s ease, border-color .2s ease;
+  }
+  .sound-toggle:hover{ background:rgba(255,255,255,0.09); }
+  .sound-toggle.is-on{ color:var(--gold); border-color:rgba(245,185,66,0.4); }
+
+  /* ================= RARE DROP FLASH ================= */
+  @keyframes rareFlash{
+    0%{ filter:brightness(1); }
+    30%{ filter:brightness(1.9); }
+    100%{ filter:brightness(1); }
+  }
+  .item.just-dropped{ animation: itemIn 0.4s ease both, rareFlash 0.9s ease; }
+
+  /* ================= MAIN DUAL LAYOUT ================= */
+  .stage{
+    display:grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items:stretch;
+    min-height: calc(100vh - 62px);
+  }
+
+  .panel{
+    padding: 22px 26px 30px;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .panel--one{ background:var(--panel1-bg); border-right:1px solid rgba(89,209,114,0.15); }
+  .panel--two{ background:var(--panel2-bg); border-left:1px solid rgba(79,182,232,0.15); }
+
+  .panel-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    border-bottom:1px dashed rgba(255,255,255,0.12);
+    padding-bottom:14px;
+  }
+  .panel-title{
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:30px;
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .panel--one .panel-title .num{
+    color:#0a140d;
+    background:var(--leaf);
+    border-radius:8px;
+    padding:2px 12px;
+    font-size:22px;
+    box-shadow:0 0 18px rgba(89,209,114,0.55);
+  }
+  .panel--two .panel-title .num{
+    color:#061622;
+    background:var(--sky);
+    border-radius:8px;
+    padding:2px 12px;
+    font-size:22px;
+    box-shadow:0 0 18px rgba(79,182,232,0.55);
+  }
+  .panel-meta{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .pill{
+    font-family:var(--font-mono);
+    font-size:13px;
+    padding:6px 12px;
+    border-radius:999px;
+    border:1px solid var(--card-border);
+    background:var(--card-bg);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .pill.timer b{ color:var(--gold); font-weight:700; }
+  .pill.weather b{ color:var(--sky); }
+  .pill.live{ color:var(--leaf); border-color:rgba(89,209,114,0.4); }
+  .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:currentColor;
+    box-shadow:0 0 8px currentColor;
+    animation: blink 1.6s ease-in-out infinite;
+  }
+  @keyframes blink{ 0%,100%{opacity:1;} 50%{opacity:0.25;} }
+
+  .columns{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:16px;
+    flex:1;
+  }
+  @media (max-width: 1100px){
+    .columns{ grid-template-columns: 1fr; }
+  }
+
+  .col{
+    background:rgba(0,0,0,0.18);
+    border:1px solid var(--card-border);
+    border-radius:14px;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    min-height:220px;
+  }
+  .col h3{
+    margin:0 0 2px 0;
+    font-family:var(--font-display);
+    font-size:16px;
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+  }
+  .item-grid{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+
+  .item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 10px;
+    border-radius:10px;
+    background:var(--card-bg);
+    border:1px solid var(--card-border);
+    border-left:4px solid var(--r-common);
+    animation: itemIn 0.4s ease both;
+  }
+  @keyframes itemIn{
+    from{ opacity:0; transform:translateY(-6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .item .emoji{ font-size:20px; width:26px; text-align:center; }
+  .item .info{ flex:1; min-width:0; }
+  .item .name{
+    font-weight:700;
+    font-size:14px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .item .rarity{
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    opacity:0.85;
+  }
+  .item .qty{
+    font-family:var(--font-mono);
+    font-weight:700;
+    font-size:15px;
+    padding:2px 9px;
+    border-radius:7px;
+    background:rgba(255,255,255,0.06);
+    white-space:nowrap;
+  }
+
+  .item.common{ border-left-color:var(--r-common); }
+  .item.uncommon{ border-left-color:var(--r-uncommon); }
+  .item.rare{ border-left-color:var(--r-rare); }
+  .item.epic{ border-left-color:var(--r-epic); }
+  .item.legendary{ border-left-color:var(--r-legendary); box-shadow:0 0 14px rgba(245,185,66,0.18); }
+  .item.mythic{ border-left-color:var(--r-mythic); box-shadow:0 0 14px rgba(240,81,122,0.22); }
+  .item.prismatic{ border-left-color:var(--r-prismatic); box-shadow:0 0 16px rgba(51,230,204,0.28); animation: itemIn 0.4s ease both, glow 2.4s ease-in-out infinite; }
+  .item.divine{ border-left-color:var(--r-divine); box-shadow:0 0 20px rgba(255,255,255,0.35); animation: itemIn 0.4s ease both, glow 1.8s ease-in-out infinite; }
+
+  .item.common .rarity{ color:var(--r-common); }
+  .item.uncommon .rarity{ color:var(--r-uncommon); }
+  .item.rare .rarity{ color:var(--r-rare); }
+  .item.epic .rarity{ color:var(--r-epic); }
+  .item.legendary .rarity{ color:var(--r-legendary); }
+  .item.mythic .rarity{ color:var(--r-mythic); }
+  .item.prismatic .rarity{ color:var(--r-prismatic); }
+  .item.divine .rarity{ color:var(--r-divine); }
+
+  @keyframes glow{
+    0%,100%{ filter:brightness(1); }
+    50%{ filter:brightness(1.35); }
+  }
+
+  .empty-note{
+    font-size:12.5px;
+    color:var(--muted);
+    font-style:italic;
+    padding:10px 4px;
+  }
+
+  /* ================= CENTER DIVIDER ================= */
+  .divider{
+    width:64px;
+    position:relative;
+    background:
+      repeating-linear-gradient(180deg, #2a1c0e 0 26px, #34240f 26px 52px);
+    border-left:2px solid rgba(0,0,0,0.4);
+    border-right:2px solid rgba(0,0,0,0.4);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .divider .vine{
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(10px 10px at 50% 8%, var(--leaf) 60%, transparent 62%),
+      radial-gradient(8px 8px at 40% 22%, var(--leaf) 60%, transparent 62%),
+      radial-gradient(9px 9px at 60% 36%, var(--sky) 60%, transparent 62%),
+      radial-gradient(8px 8px at 42% 50%, var(--leaf) 60%, transparent 62%),
+      radial-gradient(9px 9px at 58% 64%, var(--sky) 60%, transparent 62%),
+      radial-gradient(8px 8px at 40% 78%, var(--leaf) 60%, transparent 62%),
+      radial-gradient(9px 9px at 60% 92%, var(--gold) 60%, transparent 62%);
+    opacity:0.9;
+  }
+  .divider .vs{
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:15px;
+    color:#3d2a14;
+    background:var(--gold);
+    padding:10px 6px;
+    border-radius:8px;
+    writing-mode:vertical-rl;
+    z-index:2;
+    box-shadow:0 0 14px rgba(245,185,66,0.5);
+  }
+
+  /* ================= FOOTER ================= */
+  footer{
+    padding:10px 26px;
+    font-size:11.5px;
+    color:var(--muted);
+    text-align:center;
+    background:#08110b;
+    border-top:1px solid rgba(255,255,255,0.06);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="signboard">
+    <div class="plank-nail"></div>
+    <div class="brand">
+      <span class="leaf-badge">🌿</span>
+      <div>
+        GROW A GARDEN — STOCK STREAM
+        <small>24/7 dual seed &amp; gear tracker</small>
+      </div>
+    </div>
+    <div class="ticker-wrap">
+      <div class="ticker-track" id="tickerTrack">
+        <span>Loading live ticker…</span>
+      </div>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+    <button class="sound-toggle is-on" id="soundToggle" type="button" title="Toggle rare-drop sound alerts">
+      <span id="soundIcon">🔊</span><span id="soundLabel">Sound on</span>
+    </button>
+  </div>
+
+  <div class="stage">
+
+    <!-- ================= PANEL 1 ================= -->
+    <section class="panel panel--one">
+      <div class="panel-head">
+        <div class="panel-title"><span class="num">1</span> Grow a Garden</div>
+        <div class="panel-meta">
+          <div class="pill live"><span class="dot"></span> LIVE</div>
+          <div class="pill weather" id="weather1">☀️ <b>Clear Skies</b></div>
+          <div class="pill timer">⏱ Next restock <b id="timer1">--:--</b></div>
+        </div>
+      </div>
+      <div class="columns">
+        <div class="col" data-cat="seeds">
+          <h3>🌱 Seed Stock</h3>
+          <div class="item-grid" id="seeds-1"></div>
+        </div>
+        <div class="col" data-cat="gear">
+          <h3>🛠️ Gear Stock</h3>
+          <div class="item-grid" id="gear-1"></div>
+        </div>
+        <div class="col" data-cat="crates">
+          <h3>📦 Crates</h3>
+          <div class="item-grid" id="crates-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CENTER DIVIDER ================= -->
+    <div class="divider">
+      <div class="vine"></div>
+      <div class="vs">VS</div>
+    </div>
+
+    <!-- ================= PANEL 2 ================= -->
+    <section class="panel panel--two">
+      <div class="panel-head">
+        <div class="panel-title"><span class="num">2</span> Grow a Garden</div>
+        <div class="panel-meta">
+          <div class="pill live" style="color:var(--sky); border-color:rgba(79,182,232,0.4);"><span class="dot"></span> LIVE</div>
+          <div class="pill weather" id="weather2">🌙 <b>Clear Night</b></div>
+          <div class="pill timer">⏱ Next restock <b id="timer2">--:--</b></div>
+        </div>
+      </div>
+      <div class="columns">
+        <div class="col" data-cat="seeds">
+          <h3>🌱 Seed Stock</h3>
+          <div class="item-grid" id="seeds-2"></div>
+        </div>
+        <div class="col" data-cat="gear">
+          <h3>🛠️ Gear Stock</h3>
+          <div class="item-grid" id="gear-2"></div>
+        </div>
+        <div class="col" data-cat="crates">
+          <h3>📦 Crates</h3>
+          <div class="item-grid" id="crates-2"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    Fan-made stream overlay — unaffiliated with the developers of Grow a Garden. Stock data below is simulated for layout/demo purposes — wire up your own API feed to go fully live (see comments in source).
+  </footer>
+
+<script>
+/* =====================================================================
+   DATA POOLS
+   Replace REFRESH() internals with real fetch() calls to your own
+   stock API/scraper backend to go fully live. Everything else
+   (timers, rendering, animations) will keep working unchanged.
+   ===================================================================== */
+
+const RARITY_ORDER = ["divine","prismatic","mythic","legendary","epic","rare","uncommon","common"];
+
+const SEED_POOL = [
+  {name:"Carrot", emoji:"🥕", rarity:"common"},
+  {name:"Strawberry", emoji:"🍓", rarity:"common"},
+  {name:"Blueberry", emoji:"🫐", rarity:"uncommon"},
+  {name:"Tomato", emoji:"🍅", rarity:"uncommon"},
+  {name:"Orange Tulip", emoji:"🌷", rarity:"rare"},
+  {name:"Corn", emoji:"🌽", rarity:"rare"},
+  {name:"Watermelon", emoji:"🍉", rarity:"epic"},
+  {name:"Pumpkin", emoji:"🎃", rarity:"epic"},
+  {name:"Dragon Fruit", emoji:"🐉", rarity:"legendary"},
+  {name:"Moon Bloom", emoji:"🌙", rarity:"legendary"},
+  {name:"Beanstalk", emoji:"🌱", rarity:"mythic"},
+  {name:"Starstruck Seed", emoji:"✨", rarity:"mythic"},
+  {name:"Midas Sprout", emoji:"👑", rarity:"prismatic"},
+  {name:"Super Moon Bloom", emoji:"🌕", rarity:"divine"},
+];
+
+const GEAR_POOL = [
+  {name:"Trowel", emoji:"🛠️", rarity:"common"},
+  {name:"Watering Can", emoji:"💧", rarity:"common"},
+  {name:"Shovel", emoji:"⛏️", rarity:"uncommon"},
+  {name:"Basic Sprinkler", emoji:"🚿", rarity:"uncommon"},
+  {name:"Fertilizer", emoji:"🧪", rarity:"rare"},
+  {name:"Advanced Sprinkler", emoji:"🌊", rarity:"epic"},
+  {name:"Godly Sprinkler", emoji:"⚡", rarity:"legendary"},
+  {name:"Lightning Rod", emoji:"🌩️", rarity:"mythic"},
+  {name:"Master Gardening Kit", emoji:"🧑‍🌾", rarity:"prismatic"},
+];
+
+const CRATE_POOL = [
+  {name:"Fence", emoji:"🪵", rarity:"common"},
+  {name:"Bridge", emoji:"🌉", rarity:"uncommon"},
+  {name:"Garden Light", emoji:"💡", rarity:"rare"},
+  {name:"Stone Path", emoji:"🪨", rarity:"rare"},
+  {name:"Teleporter", emoji:"🚪", rarity:"epic"},
+  {name:"Golden Statue", emoji:"🗿", rarity:"legendary"},
+  {name:"Rainbow Crate", emoji:"🌈", rarity:"prismatic"},
+];
+
+const WEATHER_EVENTS = [
+  {icon:"☀️", label:"Clear Skies"},
+  {icon:"🌧️", label:"Rain"},
+  {icon:"⛈️", label:"Thunderstorm"},
+  {icon:"❄️", label:"Frost"},
+  {icon:"🌪️", label:"Windy"},
+  {icon:"🩸", label:"Blood Moon"},
+  {icon:"🕺", label:"Disco Event"},
+];
+
+const TICKER_LINES = [
+  "Sound alerts chime the instant a Rare+ item restocks — click the speaker icon to enable",
+  "Restocks are global — every server sees the same stock at once",
+  "Keep this tab open in the background for hands-free monitoring",
+  "Divine and Prismatic items are highlighted with a glow border",
+  "Garden 1 and Garden 2 run on independent restock timers",
+];
+
+/* =====================================================================
+   RARE-DROP SOUND ENGINE
+   Synthesized with the Web Audio API — no external audio files needed.
+   Escalating chime per rarity tier: rare < epic < legendary < mythic
+   < prismatic < divine. Browsers block audio until the user interacts
+   with the page at least once, so we lazily create/resume the
+   AudioContext on the first click of the sound toggle (or any click).
+   ===================================================================== */
+
+const SOUND_TIERS = ["rare","epic","legendary","mythic","prismatic","divine"];
+let soundEnabled = true;
+let audioCtx = null;
+
+function getAudioCtx(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(audioCtx.state === "suspended"){
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone(ctx, {freq, start, dur, type="sine", gain=0.18}){
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(gain, start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + dur + 0.05);
+}
+
+/* One little chime "recipe" per rarity tier — higher tiers get more
+   notes, brighter tones, and a bit more sparkle. */
+const CHIME_RECIPES = {
+  rare:      [{f:660, t:0,    d:0.22, type:"sine"}],
+  epic:      [{f:660, t:0,    d:0.16, type:"sine"}, {f:880, t:0.12, d:0.22, type:"sine"}],
+  legendary: [{f:523, t:0,    d:0.16, type:"triangle"}, {f:659, t:0.12, d:0.16, type:"triangle"}, {f:784, t:0.24, d:0.3, type:"triangle"}],
+  mythic:    [{f:587, t:0,    d:0.14, type:"square", g:0.1}, {f:740, t:0.1, d:0.14, type:"square", g:0.1}, {f:880, t:0.2, d:0.14, type:"square", g:0.1}, {f:1175, t:0.3, d:0.32, type:"triangle"}],
+  prismatic: [{f:784, t:0,    d:0.12, type:"sine"}, {f:988, t:0.08, d:0.12, type:"sine"}, {f:1175,t:0.16, d:0.12, type:"sine"}, {f:1568,t:0.24, d:0.12,type:"sine"}, {f:1976,t:0.32, d:0.4, type:"sine"}],
+  divine:    [{f:523, t:0,    d:0.18, type:"triangle"}, {f:659, t:0.1, d:0.18, type:"triangle"}, {f:784, t:0.2, d:0.18, type:"triangle"}, {f:1047,t:0.3, d:0.18, type:"triangle"}, {f:1319,t:0.4, d:0.6, type:"sine", g:0.22}],
+};
+
+function playRarityChime(rarity){
+  if(!soundEnabled || !CHIME_RECIPES[rarity]) return;
+  try{
+    const ctx = getAudioCtx();
+    const now = ctx.currentTime;
+    CHIME_RECIPES[rarity].forEach(note=>{
+      playTone(ctx, {freq:note.f, start: now + note.t, dur: note.d, type: note.type, gain: note.g ?? 0.18});
+    });
+  }catch(e){
+    /* Web Audio unavailable — fail silently, visuals still work. */
+  }
+}
+
+function setSoundEnabled(on){
+  soundEnabled = on;
+  const btn = document.getElementById("soundToggle");
+  const icon = document.getElementById("soundIcon");
+  const label = document.getElementById("soundLabel");
+  btn.classList.toggle("is-on", on);
+  icon.textContent = on ? "🔊" : "🔇";
+  label.textContent = on ? "Sound on" : "Sound off";
+}
+
+document.getElementById("soundToggle").addEventListener("click", ()=>{
+  getAudioCtx(); // unlock audio on this user gesture
+  setSoundEnabled(!soundEnabled);
+  if(soundEnabled) playRarityChime("rare"); // quick confirmation blip
+});
+
+function pickRandom(arr, n){
+  const copy = [...arr];
+  const out = [];
+  n = Math.min(n, copy.length);
+  for(let i=0;i<n;i++){
+    const idx = Math.floor(Math.random()*copy.length);
+    out.push(copy.splice(idx,1)[0]);
+  }
+  return out.sort((a,b)=> RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
+}
+
+function qtyFor(rarity){
+  const ranges = {
+    common:[8,20], uncommon:[5,14], rare:[3,9], epic:[2,6],
+    legendary:[1,3], mythic:[1,2], prismatic:[1,1], divine:[1,1]
+  };
+  const [lo,hi] = ranges[rarity] || [1,5];
+  return Math.floor(Math.random()*(hi-lo+1))+lo;
+}
+
+function renderItems(containerId, pool, count){
+  const el = document.getElementById(containerId);
+  const picks = pickRandom(pool, count);
+  if(picks.length === 0){
+    el.innerHTML = '<div class="empty-note">No stock right now — waiting for next restock.</div>';
+    return [];
+  }
+  el.innerHTML = picks.map(p => `
+    <div class="item ${p.rarity} ${SOUND_TIERS.includes(p.rarity) ? "just-dropped" : ""}">
+      <div class="emoji">${p.emoji}</div>
+      <div class="info">
+        <div class="name">${p.name}</div>
+        <div class="rarity">${p.rarity}</div>
+      </div>
+      <div class="qty">x${qtyFor(p.rarity)}</div>
+    </div>
+  `).join("");
+  return picks;
+}
+
+function restockGarden(id){
+  const seedPicks  = renderItems(`seeds-${id}`, SEED_POOL, 4 + Math.floor(Math.random()*3));
+  const gearPicks  = renderItems(`gear-${id}`, GEAR_POOL, 3 + Math.floor(Math.random()*2));
+  const cratePicks = renderItems(`crates-${id}`, CRATE_POOL, 2 + Math.floor(Math.random()*2));
+
+  // Find the single rarest item across this restock and play one chime
+  // for it — avoids a wall of overlapping sounds when several rare
+  // items land in the same restock.
+  const allPicks = [...seedPicks, ...gearPicks, ...cratePicks];
+  const rarest = allPicks
+    .filter(p => SOUND_TIERS.includes(p.rarity))
+    .sort((a,b)=> RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity))[0];
+  if(rarest){
+    playRarityChime(rarest.rarity);
+  }
+}
+
+function setWeather(id){
+  const w = WEATHER_EVENTS[Math.floor(Math.random()*WEATHER_EVENTS.length)];
+  const el = document.getElementById(`weather${id}`);
+  el.innerHTML = `${w.icon} <b>${w.label}</b>`;
+}
+
+/* ---------------- Independent restock timers per garden ---------------- */
+const GARDEN_CONFIG = {
+  1: { restockSeconds: 5 * 60, remaining: 0, weatherEverySec: 150 },
+  2: { restockSeconds: 4 * 60, remaining: 0, weatherEverySec: 200 },
+};
+
+function fmt(sec){
+  const m = Math.floor(sec/60).toString().padStart(2,"0");
+  const s = Math.floor(sec%60).toString().padStart(2,"0");
+  return `${m}:${s}`;
+}
+
+function initGarden(id){
+  const cfg = GARDEN_CONFIG[id];
+  cfg.remaining = cfg.restockSeconds;
+  restockGarden(id);
+  setWeather(id);
+  let weatherClock = cfg.weatherEverySec;
+
+  setInterval(()=>{
+    cfg.remaining -= 1;
+    weatherClock -= 1;
+    document.getElementById(`timer${id}`).textContent = fmt(Math.max(cfg.remaining,0));
+    if(cfg.remaining <= 0){
+      restockGarden(id);
+      cfg.remaining = cfg.restockSeconds;
+    }
+    if(weatherClock <= 0){
+      setWeather(id);
+      weatherClock = cfg.weatherEverySec;
+    }
+  }, 1000);
+}
+
+initGarden(1);
+initGarden(2);
+
+/* ---------------- Ticker ---------------- */
+document.getElementById("tickerTrack").innerHTML =
+  TICKER_LINES.map(t => `<span>🌿 <b>TIP</b> — ${t}</span>`).join("");
+
+/* ---------------- Clock ---------------- */
+function tickClock(){
+  document.getElementById("clock").textContent =
+    new Date().toLocaleTimeString([], {hour12:false});
+}
+tickClock();
+setInterval(tickClock, 1000);
+</script>
+
+</body>
+</html>
